@@ -2,6 +2,10 @@
 # Telemetry — single .gitignore for the whole repository.
 # ---------------------------------------------------------------------------
 
+
+render.env
+RUNNING.md
+
 # Local environment / secrets (never commit)
 .env
 .env.*

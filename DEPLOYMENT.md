@@ -53,22 +53,56 @@ Stop everything with `docker compose down`.
 
 ## 3. Environment variables
 
-| Variable | Default | Purpose |
+### Required — the app refuses to start without these
+
+| Variable | Notes |
+|---|---|
+| `JWT_SECRET` | Base64, ≥ 32 bytes. Generate with `openssl rand -base64 48`. A missing or invalid value fails at startup with a clear message. |
+| `DB_PASSWORD` | Password for the database user. |
+
+### Database
+
+| Variable | Default | Notes |
 |---|---|---|
-| `DB_HOST` | `host.docker.internal` | MySQL host reachable from the container |
-| `DB_PORT` | `3306` | MySQL port |
-| `DB_NAME` | `telemetry_db` | Database name |
-| `DB_USERNAME` | `telemetry` | Database user |
-| `DB_PASSWORD` | `change-me` | **Set this.** Database password |
-| `DB_DDL_AUTO` | `update` | Hibernate schema mode (`validate` once schema is stable) |
-| `JWT_SECRET` | dev-only value | **Set this.** Base64, ≥ 32 bytes. Signs JWTs |
+| `DB_URL` | `jdbc:mysql://localhost:3306/telemetry_db?...` | Full JDBC URL. Set this to override host/port/name at once. |
+| `DB_HOST` | `host.docker.internal` | Compose-only shorthand used to build `DB_URL` |
+| `DB_PORT` | `3306` | Compose-only shorthand |
+| `DB_NAME` | `telemetry_db` | Compose-only shorthand |
+| `DB_USERNAME` | `root` | Database user |
+| `DB_DDL_AUTO` | `update` | Hibernate schema mode; use `validate` once stable |
+| `DB_CONNECTION_TIMEOUT_MS` | `10000` | Fail fast instead of hanging on a dead database |
+| `DB_POOL_SIZE` | `10` | Hikari pool size |
+| `DB_SHOW_SQL` | `false` | Log SQL statements |
+
+### Server
+
+| Variable | Default | Notes |
+|---|---|---|
+| `SERVER_PORT` | `8080` | Also honours `PORT`, which PaaS platforms set automatically |
 | `JWT_EXPIRATION_MS` | `86400000` | JWT lifetime (24h) |
-| `BACKEND_PORT` | `8080` | Host port for the API |
-| `FRONTEND_PORT` | `3000` | Host port for the dashboard |
-| `VITE_API_URL` | `http://localhost:8080` | **Baked into the JS bundle at build time.** Must be reachable from the browser |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,...` | Browser origins allowed to call the API (comma separated) |
-| `AGENT_OFFLINE_THRESHOLD_SECONDS` | `45` | Missed-heartbeat window before an agent is shown OFFLINE |
-| `TELEMETRY_RETENTION_DAYS` | `14` | Telemetry older than this is purged nightly |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,...` | **Must include your deployed dashboard origin** |
+
+### Agent lifecycle / retention
+
+| Variable | Default | Notes |
+|---|---|---|
+| `AGENT_OFFLINE_THRESHOLD_SECONDS` | `45` | Missed-heartbeat window before an agent shows OFFLINE |
+| `AGENT_OFFLINE_MAX_THRESHOLD_SECONDS` | `180` | Upper bound when scaled by the agent's heartbeat interval |
+| `AGENT_HEALTH_CHECK_MS` | `15000` | How often the status sweep runs |
+| `AGENT_DEFAULT_HEARTBEAT_SECONDS` | `30` | Initial heartbeat interval for new agents |
+| `AGENT_DEFAULT_COLLECTOR_INTERVAL_SECONDS` | `15` | Initial collector interval for new agents |
+| `TELEMETRY_RETENTION_DAYS` | `14` | Older telemetry is purged nightly |
+| `TELEMETRY_RETENTION_CRON` | `0 0 3 * * *` | Retention schedule |
+
+### Dashboard (Vercel)
+
+| Variable | Notes |
+|---|---|
+| `VITE_API_URL` | The API base URL. **Baked into the bundle at build time** — redeploy after changing it. Must be HTTPS when the dashboard is served over HTTPS. |
+
+Only `VITE_`-prefixed variables reach the browser, so never put secrets there.
+Spring does **not** read a `.env` file — only real environment variables. Docker
+Compose reads `.env` from this directory; a bare `java -jar` does not.
 
 The compose file maps `host.docker.internal` to the Docker host, so a MySQL running
 directly on that machine is reachable as `DB_HOST=host.docker.internal`. For a database

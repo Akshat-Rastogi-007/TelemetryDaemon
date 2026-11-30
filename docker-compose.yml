@@ -22,11 +22,14 @@ services:
       # --- external MySQL ---
       DB_URL: jdbc:mysql://${DB_HOST:-host.docker.internal}:${DB_PORT:-3306}/${DB_NAME:-telemetry_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USERNAME: ${DB_USERNAME:-telemetry}
-      DB_PASSWORD: ${DB_PASSWORD:-change-me}
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
       DB_DDL_AUTO: ${DB_DDL_AUTO:-update}
 
-      # --- security (must be Base64, >= 32 bytes: openssl rand -base64 48) ---
-      JWT_SECRET: ${JWT_SECRET:-change-me-this-key-must-be-base64-and-at-least-32-bytes-long}
+      # --- security ---
+      # Required, Base64 >= 32 bytes: openssl rand -base64 48
+      # The ${JWT_SECRET:?message} form makes Compose refuse to start if unset,
+      # instead of booting with a secret that is public in this repository.
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - generate one with openssl rand -base64 48}"
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
 
       # --- networking ---
