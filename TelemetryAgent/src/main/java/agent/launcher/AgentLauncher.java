@@ -2,6 +2,8 @@ package agent.launcher;
 
 import agent.collector.CollectorEngine;
 import agent.collector.CollectorInitializer;
+import agent.collector.scheduler.CollectorScheduler;
+import agent.config.AgentConfigParser;
 import agent.connection.ConnectionStateManager;
 import agent.heartbeat.HeartbeatInitializer;
 import agent.heartbeat.service.HeartbeatService;
@@ -27,41 +29,36 @@ public class AgentLauncher {
 
         ConnectionStateManager connectionStateManager = new ConnectionStateManager();
 
-        HeartbeatService heartbeatService = new HeartbeatInitializer(config,connectionStateManager).initialize();
-
         TelemetryDispatcher telemetryDispatcher = new TransportInitializer(config).initialize(connectionStateManager);
 
         List<Reporter> reporters = List.of(
-//                new ConsoleReporter(),
                 new FileReporter(Paths.get("logs")),
                 new HttpReporter(telemetryDispatcher)
         );
 
+        CollectorEngine collectorEngine = new CollectorInitializer(reporters, config).initialize(scheduler);
 
-        CollectorEngine collectorEngine = new CollectorInitializer(reporters).initialize(scheduler);
+        // The heartbeat applies remote config through the collector scheduler,
+        // which is only available once the collector engine exists.
+        CollectorScheduler collectorScheduler = collectorEngine.getScheduler();
 
-        Agent agent = new DefaultAgent(config,collectorEngine,heartbeatService);
+        HeartbeatService heartbeatService = new HeartbeatInitializer(config, connectionStateManager)
+                .initialize(new AgentConfigParser(), collectorScheduler);
+
+        Agent agent = new DefaultAgent(config, collectorEngine, heartbeatService);
 
         registerShutdownHook(agent);
 
         agent.start();
 
         return agent;
-
     }
 
     private static void registerShutdownHook(Agent agent) {
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-
-            System.err.println("===== SHUTDOWN HOOK =====");
-
+            System.err.println("Stopping telemetry agent…");
             agent.stop();
-
-            System.err.println("===== STOP FINISHED =====");
-
         }));
     }
-
-
 }

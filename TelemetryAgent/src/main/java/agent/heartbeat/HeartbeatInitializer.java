@@ -1,6 +1,8 @@
 package agent.heartbeat;
 
 
+import agent.config.AgentConfigApplier;
+import agent.config.AgentConfigParser;
 import agent.connection.ConnectionStateManager;
 import agent.heartbeat.schedulars.DefaultHeartbeatSchedular;
 import agent.heartbeat.schedulars.HeartbeatSchedular;
@@ -28,31 +30,24 @@ public class HeartbeatInitializer {
         this.config = config;
     }
 
-    public HeartbeatService initialize() {
+    public HeartbeatService initialize(AgentConfigParser configParser, AgentConfigApplier configApplier) {
 
-        HeartbeatSchedular schedular =
-                new DefaultHeartbeatSchedular();
-
+        HeartbeatSchedular schedular = new DefaultHeartbeatSchedular();
 
         HeartbeatTransport transport =
                 new HttpHeartbeatTransport(
                         HttpClient.newHttpClient(),
-                        URI.create(
-                                config.getServerUrl()
-                                        + "/app/agent/heartbeat/"
-                        ),
+                        URI.create(config.getServerUrl() + "/app/agent/heartbeat/"),
                         identityService.getIdentity().getAgentToken()
                 );
-
 
         return new DefaultHeartbeatService(
                 schedular,
                 transport,
                 config.getHeartbeatDuration(),
-                connectionStateManager
+                connectionStateManager,
+                configParser,
+                configApplier
         );
-
     }
-
-
 }

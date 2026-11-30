@@ -1,20 +1,43 @@
-logs/
-.gitignore
-.idea
-out
-TelemetryAgent/logs/telemetry.log
-prompt.txt
-TelemetryDaemon_Roadmap.md
-TelemetryServer/src/main/resources/application.properties
-TelemetryServer/src/test
+# ---------------------------------------------------------------------------
+# Telemetry — single .gitignore for the whole repository.
+# ---------------------------------------------------------------------------
 
-HELP.md
+# Local environment / secrets (never commit)
+.env
+.env.*
+
+# Local notes and agent scratch directories
+prompt.md
+prompt.txt
+.commandcode/
+
+# Build output
 target/
-.mvn/wrapper/maven-wrapper.jar
+build/
+out/
+dist/
+*.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
-### STS ###
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Maven wrapper jar
+.mvn/wrapper/maven-wrapper.jar
+
+# Agent runtime output
+logs/
+TelemetryAgent/logs/
+
+# IDE / OS
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
 .apt_generated
 .classpath
 .factorypath
@@ -22,22 +45,8 @@ target/
 .settings
 .springBeans
 .sts4-cache
+.DS_Store
 
-### IntelliJ IDEA ###
-
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
-.vscode/
+# Misc
+HELP.md
+*.log

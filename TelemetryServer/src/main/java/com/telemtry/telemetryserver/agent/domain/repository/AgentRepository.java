@@ -1,6 +1,7 @@
 package com.telemtry.telemetryserver.agent.domain.repository;
 
 import com.telemtry.telemetryserver.agent.domain.model.Agent;
+import com.telemtry.telemetryserver.agent.domain.model.AgentStatus;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -13,19 +14,17 @@ public interface AgentRepository {
 
     Optional<Agent> findById(long id);
 
-    List<Agent> findAll(String userId);
+    List<Agent> findAll();
 
-    Optional<Agent> findByInstallationId(String secureHash);
+    List<Agent> findAllByStatus(AgentStatus status);
+
+    Optional<Agent> findByInstallationId(String installationId);
 
     void delete(Agent agent);
 
-    void delete(String id);
-
-    boolean existsById(long id);
+    void deleteByPublicId(String publicId);
 
     List<Agent> findAgentsByUserId(long userId);
-
-    void deleteAll();
 
     Optional<Agent> findBySecureToken(String secureToken);
 

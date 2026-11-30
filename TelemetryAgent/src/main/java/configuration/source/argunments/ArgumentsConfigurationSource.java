@@ -16,20 +16,19 @@ public class ArgumentsConfigurationSource implements ConfigurationSource {
     @Override
     public void load(AgentConfig config) {
 
-        for ( String arg : args){
+        for (String arg : args) {
 
-            if ( arg.startsWith("--server=")) {
-                String serverUrl = extractValue(arg);
-                config.setServerUrl(serverUrl);
+            if (arg.startsWith("--server=")) {
+                config.setServerUrl(extractValue(arg));
             }
-            else if ( arg.startsWith("--heartbeat=")){
-                long heartbeat = Long.parseLong(extractValue(arg));
-                config.setHeartbeatDuration(Duration.ofSeconds(heartbeat));
+            else if (arg.startsWith("--heartbeat=")) {
+                config.setHeartbeatDuration(Duration.ofSeconds(Long.parseLong(extractValue(arg))));
             }
-
-            else if ( arg.startsWith("--metric=")){
-                long metricInterval = Long.parseLong(extractValue(arg));
-                config.setMetricDuration(Duration.ofSeconds(metricInterval));
+            else if (arg.startsWith("--metric=")) {
+                config.setMetricDuration(Duration.ofSeconds(Long.parseLong(extractValue(arg))));
+            }
+            else if (arg.startsWith("--device-name=")) {
+                config.setAgentId(extractValue(arg));
             }
 
         }

@@ -1,5 +1,5 @@
 @ApplicationModule(
-        allowedDependencies = {"user::api", "common", "agent :: api"}
+        allowedDependencies = {"user", "common", "agent"}
 )
 package com.telemtry.telemetryserver.security;
 

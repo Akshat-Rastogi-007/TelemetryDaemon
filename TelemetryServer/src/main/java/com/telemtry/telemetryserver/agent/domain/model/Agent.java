@@ -23,8 +23,13 @@ public class Agent {
     private String publicId;
 
     private String deviceName;
+
+    @Enumerated(EnumType.STRING)
     private AuthType authType;
+
     private float version;
+
+    @Enumerated(EnumType.STRING)
     private AgentStatus status;
 
     private String secureHashToken;
@@ -42,6 +47,18 @@ public class Agent {
     private SystemInfo systemInfo;
 
     private long userId;
+
+    /**
+     * How often the agent should heartbeat, in seconds. Part of the remotely
+     * managed configuration, so offline detection can be tuned per agent.
+     */
+    private Integer heartbeatIntervalSeconds;
+
+    /**
+     * Bumped on every configuration change. The agent only re-applies a config
+     * whose version is newer than the one it already runs.
+     */
+    private long configVersion;
 
     @CreationTimestamp
     private LocalDateTime registeredAt;

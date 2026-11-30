@@ -26,9 +26,10 @@ public class PersonalAccessTokenService {
     private final CurrentUserProvider currentUserProvider;
     private final Hasher hasher;
     private final SecureKeyGenerator secureKeyGenerator;
-    private static final Logger logger =
-            LoggerFactory.getLogger(PersonalAccessTokenService.class);
+    private static final Logger logger = LoggerFactory.getLogger(PersonalAccessTokenService.class);
     private static final String PAT_PREFIX = "pat_";
+    /** Default lifetime when the caller does not specify one. */
+    private static final long DEFAULT_LIFETIME_DAYS = 90;
 
 
     public PersonalAccessTokenService(JpaPatRepository repository,
@@ -50,111 +51,84 @@ public class PersonalAccessTokenService {
 
         User user = currentUserProvider.currentUser();
 
-        logger.info(
-                "Creating Personal Access Token for userId={}",
-                user.getId()
-        );
-
-        logger.debug("Generating secure Personal Access Token.");
-
         PersonalAccessToken personalAccessToken = mapToToken(dto);
 
         personalAccessToken.setOwner(user);
 
         String patKey = PAT_PREFIX + secureKeyGenerator.generateSecureKey().replace("-", "");
-
-        String hashedKey = hasher.getHash(patKey);
-
-        personalAccessToken.setTokenHash(hashedKey);
+        personalAccessToken.setTokenHash(hasher.getHash(patKey));
 
         repository.save(personalAccessToken);
 
-        logger.info(
-                "Personal Access Token created successfully. TokenId={}, UserId={}",
-                personalAccessToken.getPublicId(),
-                user.getId()
-        );
+        logger.info("PAT created. tokenId={} userId={}", personalAccessToken.getPublicId(), user.getId());
 
         return patKey;
     }
 
-    public List<PersonalAccessTokenResponseDto> mapToResponseDto(List<PersonalAccessToken> tokenList){
-
-        return tokenList.stream().map(
-
-                this::mapToResponseToken
-
-        ).toList();
-
+    public List<PersonalAccessTokenResponseDto> mapToResponseDto(List<PersonalAccessToken> tokenList) {
+        return tokenList.stream().map(this::mapToResponseToken).toList();
     }
 
     public Optional<PersonalAccessToken> findByTokenHashWithOwner(String token) {
-
-        String hashedToken = hasher.getHash(token);
-
-        return repository.findByTokenHashWithOwner(hashedToken);
-
+        return repository.findByTokenHashWithOwner(hasher.getHash(token));
     }
 
-    public boolean isExpiredOrRevoked(PersonalAccessToken personalAccessToken){
+    /**
+     * Null-safe: a token without an expiry never expires, it does not crash authentication.
+     */
+    public boolean isExpiredOrRevoked(PersonalAccessToken personalAccessToken) {
 
-        return personalAccessToken.getRevoked() || personalAccessToken.getExpirationDateAndTime().isBefore(LocalDateTime.now());
+        if (Boolean.TRUE.equals(personalAccessToken.getRevoked())) {
+            return true;
+        }
 
+        LocalDateTime expiration = personalAccessToken.getExpirationDateAndTime();
+
+        return expiration != null && expiration.isBefore(LocalDateTime.now());
     }
 
-
-    private PersonalAccessTokenResponseDto mapToResponseToken(PersonalAccessToken token){
-
-       return new PersonalAccessTokenResponseDto(
+    private PersonalAccessTokenResponseDto mapToResponseToken(PersonalAccessToken token) {
+        return new PersonalAccessTokenResponseDto(
                 token.getPublicId(),
                 token.getTokenName(),
                 token.getCreationDate(),
                 token.getExpirationDateAndTime(),
                 token.getRevoked()
-
         );
-
-
     }
 
-    private PersonalAccessToken mapToToken(PersonalAccessTokenRequestDto dto ){
+    private PersonalAccessToken mapToToken(PersonalAccessTokenRequestDto dto) {
 
         PersonalAccessToken personalAccessToken = new PersonalAccessToken();
 
         personalAccessToken.setTokenName(dto.getTokenName());
-        personalAccessToken.setExpirationDateAndTime(dto.getExpirationDate());
+        personalAccessToken.setExpirationDateAndTime(
+                dto.getExpirationDate() == null
+                        ? LocalDateTime.now().plusDays(DEFAULT_LIFETIME_DAYS)
+                        : dto.getExpirationDate()
+        );
         personalAccessToken.setRevoked(Boolean.FALSE);
 
         return personalAccessToken;
-
     }
 
 
-
+    @Transactional
     public void revokePat(String tokenId) {
 
-        logger.warn(
-                "Revoking Personal Access Token. TokenId={}",
-                tokenId
-        );
+        User user = currentUserProvider.currentUser();
 
-        PersonalAccessToken personalAccessToken = repository.findByPublicId(tokenId)
-                .orElseThrow( () ->
-                        {
-                            logger.warn(
-                                    "Failed to revoke PAT. TokenId={} was not found.",
-                                    tokenId
-                            );
+        PersonalAccessToken token = repository.findByPublicId(tokenId)
+                .orElseThrow(() -> new ResourceNotFoundException("PAT token with id " + tokenId + " not found"));
 
-                            return new ResourceNotFoundException("PAT token with id " + tokenId + " not found");
-                        }
-                );
+        if (token.getOwner() == null || token.getOwner().getId() != user.getId()) {
+            logger.warn("Cross-tenant PAT revoke blocked. userId={} tokenId={}", user.getId(), tokenId);
+            throw new ResourceNotFoundException("PAT token with id " + tokenId + " not found");
+        }
 
-        personalAccessToken.setRevoked(Boolean.TRUE);
-        repository.save(personalAccessToken);
-        logger.info(
-                "Personal Access Token revoked successfully. TokenId={}",
-                tokenId
-        );
+        token.setRevoked(Boolean.TRUE);
+        repository.save(token);
+
+        logger.info("PAT revoked. tokenId={}", tokenId);
     }
 }

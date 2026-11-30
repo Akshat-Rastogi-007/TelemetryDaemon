@@ -1,31 +1,32 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, session } from '../api'
+import { useToast } from '../components/Toast'
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,64}$/
 
 export default function Auth() {
   const navigate = useNavigate()
+  const toast = useToast()
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' })
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const update = (key) => (e) => setForm({ ...form, [key]: e.target.value })
 
   async function submit(e) {
     e.preventDefault()
     setError('')
-    setInfo('')
     setBusy(true)
+
     try {
       if (mode === 'register') {
         if (!PASSWORD_RULE.test(form.password)) {
-          throw new Error('Password needs 8–64 chars with upper, lower, digit and special character.')
+          throw new Error('Password needs 8–64 characters with upper, lower, digit and a special character.')
         }
         await api.register(form)
-        setInfo('Account created. Log in to continue.')
+        toast.success('Account created. Sign in to continue.')
         setMode('login')
       } else {
         const res = await api.login(form.email, form.password)
@@ -39,46 +40,61 @@ export default function Auth() {
     }
   }
 
-  function demo() {
-    session.start('demo-token', true)
-    navigate('/')
-  }
-
   return (
-    <div className="auth-wrap">
-      <div className="auth-side">
-        <div className="brand brand-lg"><span className="brand-dot" /> telemetry</div>
-        <p className="auth-tag">Self-hosted observability for your machines. Create a token, log in your agent and watch its metrics live.</p>
-        <ol className="auth-steps">
-          <li>Create your account</li>
-          <li>Generate a Personal Access Token</li>
-          <li>Log in your agent with the token</li>
-          <li>Watch telemetry stream in</li>
-        </ol>
-      </div>
+    <div className="auth-page">
+      <section className="auth-hero">
+        <div className="brand-lg">
+          <span className="brand-dot" />
+          <span className="brand-text">telemetry</span>
+        </div>
+        <h1>Infrastructure monitoring,<br />under your control.</h1>
+        <p className="auth-sub">
+          Collect CPU, memory, disk and network metrics from your Linux machines and
+          watch them live from one self-hosted dashboard.
+        </p>
+        <ul className="auth-points">
+          <li>Self-hosted — your metrics never leave your infrastructure</li>
+          <li>Lightweight Java agent, one command to register</li>
+          <li>Real historical charts with 1h, 24h and 7d ranges</li>
+        </ul>
+      </section>
 
       <form className="card auth-card" onSubmit={submit}>
-        <div className="tabs">
-          <button type="button" className={mode === 'login' ? 'tab active' : 'tab'} onClick={() => setMode('login')}>Log in</button>
-          <button type="button" className={mode === 'register' ? 'tab active' : 'tab'} onClick={() => setMode('register')}>Create account</button>
+        <div className="segmented">
+          <button type="button" className={mode === 'login' ? 'seg active' : 'seg'} onClick={() => { setMode('login'); setError('') }}>
+            Sign in
+          </button>
+          <button type="button" className={mode === 'register' ? 'seg active' : 'seg'} onClick={() => { setMode('register'); setError('') }}>
+            Create account
+          </button>
         </div>
 
         {mode === 'register' && (
-          <div className="row">
-            <label>First name<input required value={form.firstName} onChange={set('firstName')} /></label>
-            <label>Last name<input required value={form.lastName} onChange={set('lastName')} /></label>
+          <div className="form-row">
+            <label>First name<input required value={form.firstName} onChange={update('firstName')} autoComplete="given-name" /></label>
+            <label>Last name<input required value={form.lastName} onChange={update('lastName')} autoComplete="family-name" /></label>
           </div>
         )}
-        <label>Email<input type="email" required value={form.email} onChange={set('email')} autoComplete="email" /></label>
-        <label>Password<input type="password" required value={form.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
 
-        {error && <div className="alert alert-err">{error}</div>}
-        {info && <div className="alert alert-ok">{info}</div>}
+        <label>Email
+          <input type="email" required value={form.email} onChange={update('email')} autoComplete="email" />
+        </label>
 
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
+        <label>Password
+          <input
+            type="password"
+            required
+            value={form.password}
+            onChange={update('password')}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          />
+        </label>
+
+        {error && <div className="alert alert-error">{error}</div>}
+
+        <button className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={demo}>Explore with demo data</button>
       </form>
     </div>
   )

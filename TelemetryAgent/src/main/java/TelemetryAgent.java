@@ -9,7 +9,14 @@ public class TelemetryAgent {
 
         Command command = parser.parse(args);
 
-        command.execute();
+        try {
+            command.execute();
+        } catch (RuntimeException e) {
+            System.err.println();
+            System.err.println("Error: " + e.getMessage());
+            System.err.println();
+            System.exit(1);
+        }
 
     }
 }

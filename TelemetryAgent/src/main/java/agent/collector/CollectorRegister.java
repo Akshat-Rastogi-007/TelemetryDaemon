@@ -4,7 +4,7 @@ public class CollectorRegister {
 
     private final Collector collector;
 
-    private boolean enabled = Boolean.TRUE;
+    private volatile boolean enabled = Boolean.TRUE;
 
     public CollectorRegister(Collector collector, Boolean enabled) {
         this.collector = collector;
@@ -15,17 +15,14 @@ public class CollectorRegister {
         return collector;
     }
 
-    public CollectorRegister(Collector collector) {
-        this.collector = collector;
-    }
-
-    public Boolean isEnable(){
+    public boolean isEnabled(){
         return enabled;
     }
 
     public void disable(){
         enabled = Boolean.FALSE;
     }
+
     public void enable(){
         enabled = Boolean.TRUE;
     }

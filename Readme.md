@@ -159,46 +159,80 @@ Telemetry is built around:
 
 ## Documentation
 
-- 📘 [Architecture](ARCHITECTURE.md)
+- 📘 [Architecture](Architecture.md)
 - 📙 [REST API](API.md)
+- 🚀 [Deployment](DEPLOYMENT.md)
 
 ---
 
-## Project Status & Roadmap
+## Quick start
 
-**Current version: `v1.0.0`**
+Point Telemetry at your MySQL server, then start the backend and dashboard:
 
-**Implemented**
-- ✅ Agent Registration
-- ✅ Authentication Pipeline
-- ✅ Identity Persistence
-- ✅ Collector Framework
-- ✅ Scheduled Metric Collection
-- ✅ Heartbeat System
-- ✅ Telemetry Dispatcher
-- ✅ Telemetry Transport
-- ✅ Buffer Pipeline
-- ✅ Telemetry Recovery Flow
-- ✅ Server Telemetry Ingestion
+```bash
+export DB_HOST=your-mysql-host DB_USERNAME=telemetry DB_PASSWORD=...
+export JWT_SECRET=$(openssl rand -base64 48)
+docker compose up -d --build
+```
 
-### v1.1 — Dashboard & Visualization
-- Telemetry history
-- Charts
-- Metric explorer
-- Agent status dashboard
+Dashboard: http://localhost:3000 · API: http://localhost:8080
 
-### v1.2 — Collector Management
-- Remote collector control
-- Enable/disable collectors
-- Collector health monitoring
-- Dynamic configuration updates
+Then sign in, create an Access Token, and register a Linux machine:
 
-### v2.0 — Distributed Telemetry Infrastructure
-- Kafka integration
-- Redis caching
-- WebSocket streaming
-- Alert engine
-- Rule-based monitoring
+```bash
+TELEMETRY_PAT=<token> java -jar TelemetryAgent-1.0-SNAPSHOT.jar login --server=http://localhost:8080
+java -jar TelemetryAgent-1.0-SNAPSHOT.jar start --server=http://localhost:8080
+```
+
+---
+
+## Project Status
+
+**Current version: `v1.0.0` — working end-to-end showcase build.**
+
+**Agent**
+- ✅ Collector framework (CPU, memory, disk, network)
+- ✅ `login` / `start` / `logout` / `version` / `help` CLI
+- ✅ Scheduled collection on a dedicated thread pool
+- ✅ Heartbeat, connection state, buffering and replay after reconnect
+- ✅ Identity persistence; headless registration via `TELEMETRY_PAT`
+- ✅ HTTP transport with timeouts; no token or payload logging
+
+**Server**
+- ✅ JWT, PAT and agent-token authentication (separate filter chains)
+- ✅ Telemetry **persisted** to MySQL, one batch per collector
+- ✅ Latest metrics **aggregated across all collectors** in one response
+- ✅ Historical range queries (1h / 24h / 7d) with server-side bucketing
+- ✅ Per-user ownership enforced on every agent and telemetry read
+- ✅ Heartbeat-based online/offline detection (scheduled)
+- ✅ Telemetry retention job
+- ✅ Validation, safe error responses, catch-all security chain
+
+**Dashboard**
+- ✅ Overview with fleet statistics and recent activity
+- ✅ Agent list with search, filtering, sorting
+- ✅ Agent detail: live KPIs, CPU / memory / network charts, filesystem breakdown,
+  system info, collectors, connectivity
+- ✅ Time-range selector (1h / 24h / 7d) over real historical data
+- ✅ Loading skeletons, empty states, error states, toasts, confirm dialogs
+- ✅ Responsive dark UI with sidebar navigation
+
+**Deployment**
+- ✅ Multi-stage Dockerfiles for backend and frontend
+- ✅ `docker-compose.yml` for backend + dashboard against an external MySQL
+- ✅ Environment-driven configuration and configurable CORS
+- ✅ Health endpoint and documented operations
+
+### Not in this scope
+SSH terminal, alerting, remote agent reconfiguration and agent auto-update are
+deliberately out of scope for this build (see the roadmap discussion in
+`PROJECT_STATUS.md`).
+
+### Future
+- WebSocket streaming instead of polling
+- Alert engine and notifications
+- Remote collector configuration and agent auto-update
+- Flyway migrations instead of Hibernate schema updates
 
 ---
 

@@ -8,6 +8,8 @@ public enum MetricUnit {
 
     BYTE,
 
+    BYTES_PER_SECOND,
+
     KILOBYTE,
 
     MEGABYTE,

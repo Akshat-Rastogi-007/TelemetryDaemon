@@ -15,21 +15,20 @@ public class FileStoreDIskProvider implements DiskProvider {
     @Override
     public Collection<DiskSnapshot> snapshot() {
 
-
-        System.out.println("*****Collecting Disk Data******");
-
         List<DiskSnapshot> snapshots = new ArrayList<>();
 
         for (FileStore fileStore : FileSystems.getDefault().getFileStores()) {
 
             try {
 
-                System.out.println("Processing: " + fileStore.name());
-                
                 long totalSpace = fileStore.getTotalSpace();
                 long usableSpace = fileStore.getUsableSpace();
                 long freeSpace = fileStore.getUnallocatedSpace();
                 long usedSpace = totalSpace - freeSpace;
+
+                if (totalSpace <= 0) {
+                    continue;
+                }
 
                 snapshots.add(
                         new DiskSnapshot(
@@ -40,12 +39,10 @@ public class FileStoreDIskProvider implements DiskProvider {
                                 usedSpace
                         )
                 );
-            } catch (IOException e) {
-                System.err.println("Skipping FileStore: " + fileStore.name());
-                continue;
+            } catch (IOException ignored) {
+                // Unreadable mount points are skipped rather than failing the whole collection.
             }
         }
-
 
         return snapshots;
     }

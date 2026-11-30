@@ -18,6 +18,7 @@ import java.util.UUID;
 @Entity
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(indexes = @Index(name = "idx_user_email", columnList = "email", unique = true))
 public class User {
 
     @Id
@@ -33,6 +34,7 @@ public class User {
 
     @Email
     @NotNull
+    @Column(unique = true)
     private String email;
 
     @NotNull
@@ -47,6 +49,7 @@ public class User {
     @Column(name = "role")
     private List<Roles> roles = new ArrayList<>();
 
+    @Enumerated(EnumType.STRING)
     private AccountStatus accountStatus;
 
     @OneToMany(
@@ -68,4 +71,3 @@ public class User {
     }
 
 }
-

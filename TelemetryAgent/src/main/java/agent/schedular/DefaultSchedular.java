@@ -9,83 +9,91 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 public class DefaultSchedular implements Scheduler {
 
-    public DefaultSchedular() {
-
-        System.out.println("CREATING SCHEDULAR");
-    }
-
+    /**
+     * Collection runs on its own pool so a slow HTTP send for one collector never
+     * stalls the others.
+     */
     private final ScheduledExecutorService executor =
-            Executors.newSingleThreadScheduledExecutor();
+            Executors.newScheduledThreadPool(4, runnable -> {
+                Thread thread = new Thread(runnable, "telemetry-collector");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    /** Live handles so a collector can be cancelled or rescheduled in place. */
+    private final Map<String, ScheduledFuture<?>> running = new ConcurrentHashMap<>();
 
     @Override
     public void start() {
-
-        System.out.println("*****Starting SCHEDULER*****");
-
-        // start the collectors and stuff
-        // not needed right now
-
+        // Individual collectors are scheduled via schedule(...).
     }
 
     @Override
     public void stop() {
-
-        // stop the collectors
-
-        System.out.println("**Stopping the Executor**");
-        executor.shutdown();
-        System.out.println("**Executor Stopped**");
-
+        cancelAll();
+        executor.shutdownNow();
     }
 
     @Override
-    public void schedule(Collector collector, List<Reporter> reporters,Duration interval) {
+    public void schedule(Collector collector, List<Reporter> reporters, Duration interval) {
 
-        // task which we need to schedule
+        cancel(collector);
 
+        long seconds = Math.max(1, interval.getSeconds());
 
-        System.out.println("*****Inside Schedular*****");
-
-        executor.scheduleAtFixedRate(
-                () -> {
-
-                    try {
-
-                        Collection<Metric> metrics = collector.collect();
-
-                        TelemetryBatch batch = new TelemetryBatch(
-                                collector.getId(),
-                                Instant.now(),
-                                metrics
-                        );
-
-
-                        for (Reporter reporter : reporters) {
-
-                            reporter.report(batch);
-                        }
-
-                    } catch (Exception e) {
-
-                        System.err.println(
-                                "Collector '" + collector.getId()
-                                        + "' failed: " + e.getMessage());
-
-                        e.printStackTrace();
-
-                    }
-
-                }
-                ,
+        ScheduledFuture<?> future = executor.scheduleAtFixedRate(
+                () -> collectOnce(collector, reporters),
                 0,
-                interval.getSeconds(),
+                seconds,
                 TimeUnit.SECONDS);
 
+        running.put(collector.getId(), future);
+    }
+
+    @Override
+    public void cancel(Collector collector) {
+
+        ScheduledFuture<?> future = running.remove(collector.getId());
+
+        if (future != null) {
+            future.cancel(false);
+        }
+    }
+
+    @Override
+    public void cancelAll() {
+        running.values().forEach(future -> future.cancel(false));
+        running.clear();
+    }
+
+    private void collectOnce(Collector collector, List<Reporter> reporters) {
+
+        try {
+
+            Collection<Metric> metrics = collector.collect();
+
+            TelemetryBatch batch = new TelemetryBatch(
+                    collector.getId(),
+                    Instant.now(),
+                    metrics
+            );
+
+            for (Reporter reporter : reporters) {
+                reporter.report(batch);
+            }
+
+        } catch (Exception e) {
+            System.err.println(
+                    "Collector '" + collector.getId() + "' failed: " + e.getMessage());
+        }
     }
 }

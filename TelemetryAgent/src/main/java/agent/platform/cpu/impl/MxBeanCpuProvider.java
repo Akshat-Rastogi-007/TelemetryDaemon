@@ -15,21 +15,12 @@ public class MxBeanCpuProvider implements CpuProvider {
     @Override
     public CpuSnapshot snapshot() {
 
-        System.out.println("*****Generating Snapshot*****");
-
-
         double cpuLoad = osBean.getCpuLoad();
 
         int availableProcessors = osBean.getAvailableProcessors();
 
         double systemLoadAverage = osBean.getSystemLoadAverage();
 
-
-        CpuSnapshot cpuSnapshot = new CpuSnapshot(cpuLoad, availableProcessors, systemLoadAverage);
-
-        System.out.printf("*****Snapshot -> %s***** \n",cpuSnapshot);
-
-        return cpuSnapshot;
-
+        return new CpuSnapshot(cpuLoad, availableProcessors, systemLoadAverage);
     }
 }

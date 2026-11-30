@@ -25,9 +25,6 @@ public class DiskCollector implements Collector {
     @Override
     public Collection<Metric> collect() {
 
-
-        System.out.println("**INSIDE Disk Collector**");
-
         Collection<Metric> metrics = new ArrayList<>();
 
         Instant now = Instant.now();

@@ -2,7 +2,10 @@ package agent.heartbeat.transport;
 
 public interface HeartbeatTransport {
 
-
-    void sendHeartbeat();
+    /**
+     * Sends a heartbeat and returns the response body, which carries the agent's
+     * desired configuration.
+     */
+    String sendHeartbeat();
 
 }

@@ -1,6 +1,7 @@
 package com.telemtry.telemetryserver.security.infrastructure.filter;
 
 import com.telemtry.telemetryserver.security.application.JwtService;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -36,12 +38,6 @@ public class JwtFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        logger.debug(
-                "Processing JWT authentication for {} {}",
-                request.getMethod(),
-                request.getRequestURI()
-        );
-
         if (SecurityContextHolder.getContext().getAuthentication() != null) {
             filterChain.doFilter(request, response);
             return;
@@ -50,56 +46,45 @@ public class JwtFilter extends OncePerRequestFilter {
         final String authorizationHeader = request.getHeader("Authorization");
 
         if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            logger.debug("No JWT Authorization header present.");
             filterChain.doFilter(request, response);
             return;
         }
 
         final String jwt = authorizationHeader.substring(7);
 
-        final String username = jwtService.extractUsername(jwt);
+        try {
 
-        logger.debug(
-                "JWT received for username={}",
-                username
-        );
+            final String username = jwtService.extractUsername(jwt);
 
-        if (username != null &&
-                SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            UserDetails userDetails =
-                    userDetailsService.loadUserByUsername(username);
+                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
-            if (jwtService.isTokenValid(jwt, userDetails)) {
+                if (jwtService.isTokenValid(jwt, userDetails)) {
 
-                logger.info(
-                        "JWT authenticated successfully. username={}",
-                        username
-                );
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities()
+                            );
 
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities()
-                        );
+                    authentication.setDetails(
+                            new WebAuthenticationDetailsSource().buildDetails(request)
+                    );
 
-                authentication.setDetails(
-                        new WebAuthenticationDetailsSource()
-                                .buildDetails(request)
-                );
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                SecurityContextHolder
-                        .getContext()
-                        .setAuthentication(authentication);
+                } else {
+                    logger.debug("JWT rejected: invalid or expired for username={}", username);
+                }
             }
 
-            logger.warn(
-                    "JWT validation failed for username={}",
-                    username
-            );
-
-
+        } catch (JwtException | UsernameNotFoundException | IllegalArgumentException e) {
+            // Malformed/expired token: leave the context unauthenticated so the
+            // request fails cleanly with 401 instead of throwing out of the filter.
+            logger.debug("JWT could not be parsed: {}", e.getMessage());
+            SecurityContextHolder.clearContext();
         }
 
         filterChain.doFilter(request, response);

@@ -10,9 +10,6 @@ import java.util.Map;
 
 public class CommandParser {
 
-    // check
-
-    // ABC
     private final Map<String, CommandLineFactory> commands = new HashMap<>();
 
     public CommandParser() {
@@ -36,7 +33,7 @@ public class CommandParser {
 
         String commandName = args[0].toLowerCase();
 
-        CommandLineFactory factory = commands.get(commandNme);
+        CommandLineFactory factory = commands.get(commandName);
 
         if (factory == null)
             return new HelpCommand();

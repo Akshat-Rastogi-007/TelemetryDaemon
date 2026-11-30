@@ -65,10 +65,11 @@ public class AgentConfig {
     @Override
     public String toString() {
         return "AgentConfig{" +
-                "agentId='" + agentId + '\'' +
-                ", serverUrl='" + serverUrl + '\'' +
+                "serverUrl='" + serverUrl + '\'' +
                 ", heartbeatDuration=" + heartbeatDuration +
+                ", metricDuration=" + metricDuration +
                 ", transportType='" + transportType + '\'' +
+                ", version=" + version +
                 '}';
     }
 }

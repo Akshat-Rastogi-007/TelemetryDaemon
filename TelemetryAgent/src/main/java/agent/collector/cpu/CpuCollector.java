@@ -27,8 +27,6 @@ public class CpuCollector implements Collector {
     @Override
     public Collection<Metric> collect() {
 
-        System.out.println("*****Collecting Data*****");
-
         Instant now = Instant.now();
         CpuSnapshot snapshot = cpuProvider.snapshot();
         Map<String, String> attributes = Map.of(
@@ -36,9 +34,9 @@ public class CpuCollector implements Collector {
         );
 
         return List.of(
-                new Metric("cpu.usage", snapshot.getCpuUsage()*100, MetricUnit.PERCENT,now,attributes)
-                , new Metric("logical.processors",snapshot.getLogicalProcessors(),MetricUnit.COUNT,now,attributes)
-                , new Metric("load.average",snapshot.getLoadAverage(),MetricUnit.COUNT,now,attributes)
+                new Metric("cpu.usage", snapshot.getCpuUsage() * 100, MetricUnit.PERCENT, now, attributes)
+                , new Metric("logical.processors", snapshot.getLogicalProcessors(), MetricUnit.COUNT, now, attributes)
+                , new Metric("load.average", snapshot.getLoadAverage(), MetricUnit.COUNT, now, attributes)
         );
 
     }

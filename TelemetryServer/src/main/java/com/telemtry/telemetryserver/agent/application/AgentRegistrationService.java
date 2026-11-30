@@ -3,6 +3,7 @@ package com.telemtry.telemetryserver.agent.application;
 import com.telemtry.telemetryserver.agent.api.request.AgentRequestDto;
 import com.telemtry.telemetryserver.agent.api.request.CollectorRequestDto;
 import com.telemtry.telemetryserver.agent.api.response.AgentResponseDto;
+import com.telemtry.telemetryserver.agent.api.response.CollectorResponseDto;
 import com.telemtry.telemetryserver.agent.domain.model.Agent;
 import com.telemtry.telemetryserver.agent.domain.model.AgentStatus;
 import com.telemtry.telemetryserver.agent.domain.model.Collector;
@@ -12,32 +13,34 @@ import com.telemtry.telemetryserver.common.exception.ResourceAlreadyExistsExcept
 import com.telemtry.telemetryserver.common.infrastructure.hash.Hasher;
 import com.telemtry.telemetryserver.common.infrastructure.secureKeyGenerator.SecureKeyGenerator;
 import com.telemtry.telemetryserver.user.api.CurrentUserProvider;
-import com.telemtry.telemetryserver.user.domain.model.User;
 import jakarta.transaction.Transactional;
-import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class AgentRegistrationService {
 
-
     public static final String AGENT_TOKEN_PREFIX = "agt_";
+
+    private static final Logger logger = LoggerFactory.getLogger(AgentRegistrationService.class);
+
     private final AgentRepository agentRepository;
     private final SecureKeyGenerator credentialGenerator;
     private final Hasher credentialHasher;
     private final CurrentUserProvider currentUserProvider;
 
+    @Value("${telemetry.agent.default-heartbeat-seconds:30}")
+    private int defaultHeartbeatSeconds;
 
-    private static final Logger logger =
-            LoggerFactory.getLogger(AgentRegistrationService.class);
+    @Value("${telemetry.agent.default-collector-interval-seconds:15}")
+    private int defaultCollectorIntervalSeconds;
 
     public AgentRegistrationService(
             @Qualifier("jpaAgentRepository")
@@ -54,60 +57,34 @@ public class AgentRegistrationService {
 
 
     @Transactional
-    public AgentResponseDto registerAgent(AgentRequestDto dto){
-
-        logger.info(
-                "Starting agent registration. InstallationId={}",
-                dto.getInstallationId()
-        );
+    public AgentResponseDto registerAgent(AgentRequestDto dto) {
 
         long userId = currentUserProvider.currentUser().getId();
 
-        Optional<Agent> optionalAgent = agentRepository.findByInstallationId(dto.getInstallationId());
-        logger.debug(
-                "Checking for existing agent with installationId={}",
-                dto.getInstallationId()
-        );
-
-        if (optionalAgent.isPresent()){
-
-            logger.warn(
-                    "Agent registration rejected. InstallationId={} is already registered.",
-                    dto.getInstallationId()
-            );
-
+        if (agentRepository.findByInstallationId(dto.getInstallationId()).isPresent()) {
+            logger.warn("Agent registration rejected. installationId={} already registered.", dto.getInstallationId());
             throw new ResourceAlreadyExistsException("Agent is already registered");
         }
+
         Agent agent = mapToAgent(dto, userId);
-        agent.setRegisteredAt(
-                LocalDateTime.now()
-        );
+
+        agent.setRegisteredAt(LocalDateTime.now());
         agent.setStatus(AgentStatus.OFFLINE);
+        agent.setHeartbeatIntervalSeconds(defaultHeartbeatSeconds);
+        agent.setConfigVersion(0L);
 
-        logger.debug("Generating secure agent token.");
         String secureKey = AGENT_TOKEN_PREFIX + credentialGenerator.generateSecureKey();
+        agent.setSecureHashToken(credentialHasher.getHash(secureKey));
 
-        String hashedKey =  credentialHasher.getHash(secureKey);
-
-        agent.setSecureHashToken(hashedKey);
-
-        logger.debug(
-                "Persisting agent. InstallationId={}",
-                agent.getInstallationId()
-        );
         Agent savedAgent = agentRepository.save(agent);
 
-        logger.info(
-                "Agent registered successfully. AgentId={}, UserId={}",
-                savedAgent.getPublicId(),
-                userId
-        );
-        return mapToAgentResponseDto(savedAgent, secureKey);
+        logger.info("Agent registered. publicId={} userId={}", savedAgent.getPublicId(), userId);
 
+        return mapToAgentResponseDto(savedAgent, secureKey);
     }
 
 
-    private Agent mapToAgent(AgentRequestDto dto, long userId){
+    private Agent mapToAgent(AgentRequestDto dto, long userId) {
 
         Agent agent = new Agent();
 
@@ -118,41 +95,61 @@ public class AgentRegistrationService {
         agent.setSystemInfo(systemInfo);
         agent.setInstallationId(dto.getInstallationId());
         agent.setUserId(userId);
-        agent.setCollectors(getCollectors(dto.getCollectors()));
 
+        // The relation is mappedBy="agent", so the owning side must be set here or
+        // agent_id is written as NULL and the insert fails.
+        agent.setCollectors(getCollectors(dto.getCollectors(), agent));
 
         return agent;
     }
 
-    private List<Collector> getCollectors(List<CollectorRequestDto> dtoList){
+    private List<Collector> getCollectors(List<CollectorRequestDto> dtoList, Agent agent) {
 
         List<Collector> collectors = new ArrayList<>();
 
-        for ( CollectorRequestDto dto : dtoList){
+        if (dtoList == null) {
+            return collectors;
+        }
+
+        for (CollectorRequestDto dto : dtoList) {
 
             Collector collector = new Collector();
             collector.setCollectorId(dto.getId());
             collector.setEnabled(dto.isEnabled());
+            collector.setIntervalSeconds(defaultCollectorIntervalSeconds);
+            collector.setAgent(agent);
 
             collectors.add(collector);
-
         }
+
         return collectors;
     }
 
-    @NotNull
-    private static AgentResponseDto mapToAgentResponseDto(Agent savedAgent, String secureKey) {
-        AgentResponseDto agentResponseDto = new AgentResponseDto();
-        agentResponseDto.setAgentId(savedAgent.getPublicId());
-        agentResponseDto.setInstallationId(savedAgent.getInstallationId());
-        agentResponseDto.setSecureKey(secureKey);
+    private static AgentResponseDto mapToAgentResponseDto(Agent agent, String secureKey) {
 
-        return agentResponseDto;
-    }
+        AgentResponseDto dto = new AgentResponseDto();
 
-    public void heartbeatCheck() {
+        dto.setAgentId(agent.getPublicId());
+        dto.setInstallationId(agent.getInstallationId());
+        dto.setDeviceName(agent.getDeviceName());
+        dto.setStatus(agent.getStatus() == null ? AgentStatus.OFFLINE.name() : agent.getStatus().name());
+        dto.setVersion(String.valueOf(agent.getVersion()));
+        dto.setRegisteredAt(agent.getRegisteredAt());
+        dto.setSecureKey(secureKey);
 
+        SystemInfo systemInfo = agent.getSystemInfo();
+        if (systemInfo != null) {
+            dto.setOperatingSystem(systemInfo.getOperatingSystem());
+            dto.setArchitecture(systemInfo.getArchitecture());
+            dto.setJavaVersion(systemInfo.getJavaVersion());
+        }
 
+        if (agent.getCollectors() != null) {
+            dto.setCollectors(agent.getCollectors().stream()
+                    .map(c -> new CollectorResponseDto(c.getCollectorId(), c.isEnabled(), c.getIntervalSeconds()))
+                    .toList());
+        }
 
+        return dto;
     }
 }

@@ -8,6 +8,8 @@ public enum MetricUnit {
 
     BYTE,
 
+    BYTES_PER_SECOND,
+
     KILOBYTE,
 
     MEGABYTE,
@@ -24,5 +26,3 @@ public enum MetricUnit {
 
     COUNT
 }
-
-
